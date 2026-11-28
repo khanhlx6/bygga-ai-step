@@ -15,7 +15,9 @@ import Thumb from "../Thumb";
 import Drawing from "../Drawing";
 import { Figure, ScaleFigure } from "../art/Figure";
 import { fmtMin } from "../guide/CoverPanel";
+import { tr } from "@/lib/i18n";
 import { IArrowRight, IBed, IBox, ICheck, IClock, IClose, ILibrary, IPeople, IWall } from "../art/Icons";
+import { useT } from "@/lib/i18n";
 
 interface Row {
   p: Progress;
@@ -24,11 +26,7 @@ interface Row {
   done: boolean;
 }
 
-function fmtTime(min: number) {
-  if (min < 60) return `${min} min`;
-  const h = Math.floor(min / 60), r = min % 60;
-  return r ? `${h} h ${r} min` : `${h} h`;
-}
+const fmtTime = fmtMin;
 
 /** Building time, only when the steps were followed (older saves only had start and end). */
 function spentOf(r: Row) {
@@ -40,6 +38,7 @@ function spentOf(r: Row) {
 }
 
 export default function Workshop() {
+  const t = useT();
   const mounted = useMounted();
   const [removed, setRemoved] = useState<string[]>([]);
   const rows: Row[] = useMemo(() => {
@@ -76,25 +75,25 @@ export default function Workshop() {
     <div className="workshop">
       <header className="ws-head">
         <div>
-          <h1>Your workshop</h1>
-          <p className="lead">Everything you&apos;ve built, side by side and to scale.</p>
+          <h1>{t("ws.title")}</h1>
+          <p className="lead">{t("ws.lead")}</p>
         </div>
         {built.length > 0 && (
           <dl className="ws-stats">
             <div>
-              <dt>Built</dt>
+              <dt>{t("ws.built")}</dt>
               <dd>{built.length}</dd>
             </div>
             <div>
-              <dt>Time</dt>
+              <dt>{t("ws.time")}</dt>
               <dd>{fmtTime(minutes)}</dd>
             </div>
             <div>
-              <dt>Panels</dt>
+              <dt>{t("ws.panels")}</dt>
               <dd>{panels}</dd>
             </div>
             <div>
-              <dt>Fittings</dt>
+              <dt>{t("ws.fittings")}</dt>
               <dd>{fittings}</dd>
             </div>
           </dl>
@@ -105,12 +104,12 @@ export default function Workshop() {
         <Empty />
       ) : (
         <>
-          {built.length > 0 ? <Showroom rows={built} /> : <EmptyFloor note="Your first finished build will stand here." />}
+          {built.length > 0 ? <Showroom rows={built} /> : <EmptyFloor note={t("ws.firstHere")} />}
 
           {going.length > 0 && (
             <section className="ws-section">
               <div className="ws-sec-head">
-                <h2>Still building</h2>
+                <h2>{t("ws.stillBuilding")}</h2>
                 <span>{going.length}</span>
               </div>
               <div className="ws-going">
@@ -126,7 +125,7 @@ export default function Workshop() {
           {built.length > 0 && (
             <section className="ws-section">
               <div className="ws-sec-head">
-                <h2>Built</h2>
+                <h2>{t("ws.section.built")}</h2>
                 <span>{built.length}</span>
               </div>
               <div className="ws-grid">
@@ -141,10 +140,8 @@ export default function Workshop() {
 
           <section className="ws-section">
             <div className="ws-sec-head">
-              <h2>Badges</h2>
-              <span>
-                {badges.size} of {BADGES.length}
-              </span>
+              <h2>{t("ws.badges")}</h2>
+              <span>{t("ws.badgesOf", { got: badges.size, all: BADGES.length })}</span>
             </div>
             <div className="badges">
               {BADGES.map((b) => {
@@ -153,8 +150,8 @@ export default function Workshop() {
                   <div key={b.id} className={"badge" + (on ? " on" : "")}>
                     <span className="badge-ico">{b.icon}</span>
                     <span className="badge-text">
-                      <b>{b.name}</b>
-                      <span>{b.hint}</span>
+                      <b>{t("badge." + b.id)}</b>
+                      <span>{t("badge." + b.id + ".hint")}</span>
                     </span>
                   </div>
                 );
@@ -173,6 +170,7 @@ const VIEW = { az: 0.34, el: 0.3 };
 const PERSON = 1750;
 
 function Showroom({ rows }: { rows: Row[] }) {
+  const t = useT();
   const wrap = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(0);
   useEffect(() => {
@@ -227,7 +225,7 @@ function Showroom({ rows }: { rows: Row[] }) {
   const figH = feet && head ? feet.y - head.y : 0;
 
   return (
-    <section className="showroom" aria-label="Everything you built, to scale">
+    <section className="showroom" aria-label={t("ws.showroomAria")}>
       <div className="sr-stage" ref={wrap} style={{ height: h }}>
         {s && (
           <motion.div className="sr-img" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5 }}>
@@ -237,7 +235,7 @@ function Showroom({ rows }: { rows: Row[] }) {
             {feet && figH > 20 && (
               <div className="sr-person" style={{ left: feet.x, top: feet.y, height: figH }}>
                 <ScaleFigure className="scale-person" />
-                <span>You, about 175 cm</span>
+                <span>{t("ws.you")}</span>
               </div>
             )}
             {rows.map((r, i) => {
@@ -260,10 +258,11 @@ function Showroom({ rows }: { rows: Row[] }) {
 /* ---------- lists ---------- */
 
 function GoingRow({ r, onRemove }: { r: Row; onRemove: () => void }) {
+  const t = useT();
   const p = r.p;
   const pct = p.phase === "steps" ? p.step / Math.max(1, p.steps) : p.phase === "parts" ? 0.06 : 0.03;
   const href = `/build/${p.slug}${p.spec ? `?q=${encodeURIComponent(p.spec.name)}` : ""}`;
-  const status = p.phase === "steps" ? (p.step + 1 >= p.steps ? "On the last step" : `Step ${p.step + 1} of ${p.steps}`) : p.phase === "parts" ? "Checking parts" : "Checking tools";
+  const status = p.phase === "steps" ? (p.step + 1 >= p.steps ? t("ws.onLast") : t("ws.stepOf", { n: p.step + 1, total: p.steps })) : t(p.phase === "parts" ? "ws.checkingParts" : "ws.checkingTools");
   return (
     <motion.div className="going" layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0, marginTop: 0 }} transition={{ duration: 0.3 }}>
       <Link href={href} className="going-link">
@@ -279,10 +278,10 @@ function GoingRow({ r, onRemove }: { r: Row; onRemove: () => void }) {
           </span>
         </span>
         <span className="going-go">
-          Continue <IArrowRight size={15} />
+          {t("ws.continue")} <IArrowRight size={15} />
         </span>
       </Link>
-      <button className="x-btn" onClick={onRemove} aria-label={`Remove ${r.spec.name}`} title="Remove">
+      <button className="x-btn" onClick={onRemove} aria-label={t("ws.remove", { name: r.spec.name })} title={t("ws.removeTip")}>
         <IClose size={15} />
       </button>
     </motion.div>
@@ -290,6 +289,7 @@ function GoingRow({ r, onRemove }: { r: Row; onRemove: () => void }) {
 }
 
 function BuiltCard({ r, onRemove }: { r: Row; onRemove: () => void }) {
+  const t = useT();
   const p = r.p;
   const when = new Date(p.builtAt ?? p.doneAt ?? p.updatedAt);
   const spent = spentOf(r);
@@ -312,7 +312,7 @@ function BuiltCard({ r, onRemove }: { r: Row; onRemove: () => void }) {
           </span>
         </span>
       </Link>
-      <button className="x-btn" onClick={onRemove} aria-label={`Remove ${r.spec.name}`} title="Remove">
+      <button className="x-btn" onClick={onRemove} aria-label={t("ws.remove", { name: r.spec.name })} title={t("ws.removeTip")}>
         <IClose size={15} />
       </button>
     </motion.div>
@@ -323,7 +323,7 @@ function BuiltCard({ r, onRemove }: { r: Row; onRemove: () => void }) {
 
 // times come from the catalog, so they can't drift from the guides
 const STARTERS = [
-  { slug: "lack-side-table", note: (s: ProductSpec) => `${fmtMin(s.minutes)}, a good first build` },
+  { slug: "lack-side-table", note: (s: ProductSpec) => tr("ws.goodFirst", { time: fmtMin(s.minutes) }) },
   { slug: "kallax-2x2", note: (s: ProductSpec) => `${s.category}, ${fmtMin(s.minutes)}` },
   { slug: "malm-3-drawers", note: (s: ProductSpec) => `${s.category}, ${fmtMin(s.minutes)}` },
 ].flatMap(({ slug, note }) => {
@@ -352,12 +352,13 @@ function EmptyFloor({ note }: { note: string }) {
 }
 
 function Empty() {
+  const t = useT();
   return (
     <div className="ws-empty">
-      <EmptyFloor note="Nothing here yet" />
+      <EmptyFloor note={t("ws.nothingYet")} />
       <div className="ws-empty-copy">
-        <h2>Your finished builds will stand here</h2>
-        <p>Side by side and to scale, next to a person for size. Pick something to build first.</p>
+        <h2>{t("ws.finishedHere")}</h2>
+        <p>{t("ws.emptyBody")}</p>
         <div className="ws-starters">
           {STARTERS.map((s) => (
             <Link key={s.slug} href={`/build/${s.slug}`} className="starter">
@@ -368,7 +369,7 @@ function Empty() {
           ))}
         </div>
         <Link href="/browse" className="ws-browse">
-          Or browse all guides
+          {t("ws.browseAll")}
         </Link>
       </div>
     </div>
@@ -377,15 +378,15 @@ function Empty() {
 
 /* ---------- badges ---------- */
 
-const BADGES: { id: string; name: string; hint: string; icon: React.ReactNode }[] = [
-  { id: "first", name: "First build", hint: "Finish anything", icon: <ICheck size={19} strokeWidth={2.4} /> },
-  { id: "drawers", name: "Drawer whisperer", hint: "Build something with drawers", icon: <IBox size={19} /> },
-  { id: "anchor", name: "Safe and sound", hint: "Fix a build to the wall", icon: <IWall size={19} /> },
-  { id: "team", name: "Team player", hint: "Finish a two-person build", icon: <IPeople size={19} /> },
-  { id: "fast", name: "Quick hands", hint: "Beat the typical time", icon: <IClock size={19} /> },
-  { id: "bed", name: "Sweet dreams", hint: "Build a bed", icon: <IBed size={19} /> },
-  { id: "books", name: "Bookworm", hint: "Build a bookcase or shelf", icon: <ILibrary size={19} /> },
-  { id: "five", name: "Regular", hint: "Finish five builds", icon: <span className="bi">5</span> },
+const BADGES: { id: string; icon: React.ReactNode }[] = [
+  { id: "first", icon: <ICheck size={19} strokeWidth={2.4} /> },
+  { id: "drawers", icon: <IBox size={19} /> },
+  { id: "anchor", icon: <IWall size={19} /> },
+  { id: "team", icon: <IPeople size={19} /> },
+  { id: "fast", icon: <IClock size={19} /> },
+  { id: "bed", icon: <IBed size={19} /> },
+  { id: "books", icon: <ILibrary size={19} /> },
+  { id: "five", icon: <span className="bi">5</span> },
 ];
 
 function earned(built: Row[]) {

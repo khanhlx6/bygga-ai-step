@@ -5,6 +5,7 @@ import Link from "next/link";
 import { PRODUCT_COUNT } from "@/lib/search";
 import { HwArt } from "../art/Hardware";
 import { IArrowRight, IBox, ICheck, ISound } from "../art/Icons";
+import { getLang, useT } from "@/lib/i18n";
 
 /*
  * One real step (KALLAX 2 × 2, step 2: stand the divider on the dowels),
@@ -61,14 +62,15 @@ const PAPER_HW = { x: 216, y: 86 };
 
 /** The three questions, where they sit on each drawing, and Bygga's answer. */
 const QA: { q: string; a: string; paper: [number, number]; bygga: [number, number] | null }[] = [
-  { q: "Two of which piece?", a: "Every part is lettered and counted.", paper: [PAPER_HW.x + 92, PAPER_HW.y], bygga: null },
-  { q: "Which way round?", a: "Drag the step to see any side.", paper: [548, 132], bygga: [548, 132] },
-  { q: "Tapped in how far?", a: "A close-up shows how far it goes in.", paper: P([0, 30, 70]), bygga: [ZOOM.cx - ZOOM.r * 0.71, ZOOM.cy + ZOOM.r * 0.71] },
+  { q: "compare.q1", a: "compare.a1", paper: [PAPER_HW.x + 92, PAPER_HW.y], bygga: null },
+  { q: "compare.q2", a: "compare.a2", paper: [548, 132], bygga: [548, 132] },
+  { q: "compare.q3", a: "compare.a3", paper: P([0, 30, 70]), bygga: [ZOOM.cx - ZOOM.r * 0.71, ZOOM.cy + ZOOM.r * 0.71] },
 ];
 
 const at = (vb: Box, [x, y]: [number, number]) => ({ left: `${((x - vb.x) / vb.w) * 100}%`, top: `${((y - vb.y) / vb.h) * 100}%` });
 
 export default function Compare() {
+  const t = useT();
   // a question and its answer light up together, from either side
   const [lit, setLit] = useState<number | null>(null);
   const hover = (i: number) => ({ onPointerEnter: () => setLit(i), onPointerLeave: () => setLit(null) });
@@ -82,14 +84,14 @@ export default function Compare() {
     <section className="compare" aria-labelledby="compare-title">
       <div className="cmp-head">
         <h2 className="sec-title" id="compare-title">
-          The paper manual, explained
+          {t("compare.title")}
         </h2>
-        <p className="cmp-sub">A KALLAX step redrawn in the style of the paper booklet, next to the same step on Bygga.</p>
+        <p className="cmp-sub">{t("compare.sub")}</p>
       </div>
 
       <div className="cmp-pair" style={{ gridTemplateColumns: `${VB.paper.w}fr ${VB.bygga.w}fr` }}>
         <figure className="cmp-card paper">
-          <figcaption className="cmp-tag paper">Booklet style</figcaption>
+          <figcaption className="cmp-tag paper">{t("compare.paper")}</figcaption>
           <div className="cmp-art" style={{ aspectRatio: `${VB.paper.w} / ${VB.paper.h}` }}>
             <svg viewBox={`${VB.paper.x} ${VB.paper.y} ${VB.paper.w} ${VB.paper.h}`} aria-hidden="true">
               <PaperPage vb={VB.paper} />
@@ -104,7 +106,7 @@ export default function Compare() {
         </figure>
 
         <figure className="cmp-card bygga">
-          <figcaption className="cmp-tag bygga">On Bygga</figcaption>
+          <figcaption className="cmp-tag bygga">{t("compare.bygga")}</figcaption>
           <div className="cmp-art" style={{ aspectRatio: `${VB.bygga.w} / ${VB.bygga.h}` }}>
             <svg viewBox={`${VB.bygga.x} ${VB.bygga.y} ${VB.bygga.w} ${VB.bygga.h}`} aria-hidden="true">
               <Scene style="bygga" />
@@ -135,8 +137,8 @@ export default function Compare() {
             <span className="cmp-qa-n" aria-hidden="true">
               {i + 1}
             </span>
-            <p className="cmp-q">&ldquo;{n.q}&rdquo;</p>
-            <p className="cmp-a">{n.a}</p>
+            <p className="cmp-q">&ldquo;{t(n.q)}&rdquo;</p>
+            <p className="cmp-a">{t(n.a)}</p>
           </li>
         ))}
       </ol>
@@ -145,19 +147,19 @@ export default function Compare() {
         <ul className="cmp-facts">
           <li>
             <IBox size={18} />
-            {PRODUCT_COUNT.toLocaleString("en-US")} IKEA products
+            {t("compare.products", { n: PRODUCT_COUNT.toLocaleString(getLang() === "vi" ? "vi-VN" : "en-US") })}
           </li>
           <li>
             <ISound size={18} />
-            Read out loud, hands free
+            {t("compare.say")}
           </li>
           <li>
             <ICheck size={18} />
-            Free, no account
+            {t("compare.free")}
           </li>
         </ul>
         <Link href="/build/kallax-2x2" className="cmp-cta">
-          Try it on KALLAX <IArrowRight size={18} />
+          {t("compare.cta")} <IArrowRight size={18} />
         </Link>
       </div>
     </section>

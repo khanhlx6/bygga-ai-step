@@ -7,8 +7,9 @@ import { buildMinutes, type Progress } from "@/lib/store";
 import { floorSpace, totals } from "@/lib/plan/contents";
 import { IArrowRight, IBox, ICheck, IClock, IExternal, IPeople, IPerson, IPrint, IRuler, ISparkle, IWrench } from "../art/Icons";
 import { Dots } from "./ui";
-import { TOOL_INFO } from "../art/Tools";
 import { SCAN_ENABLED } from "@/lib/site";
+import { tr, useT } from "@/lib/i18n";
+import Rich from "../Rich";
 
 export default function CoverPanel({
   plan,
@@ -31,11 +32,12 @@ export default function CoverPanel({
   /** A typical build stands in for this product: a key gets it worked out properly. */
   onOwnSteps?: { text: string; act: () => void };
 }) {
+  const web = useT();
   const s = plan.spec;
   const t = totals(plan);
   const resumable = resume && (resume.phase !== "cover" || resume.step > 0) && resume.phase !== "done";
   const official = `https://www.ikea.com/search/?q=${encodeURIComponent(s.name)}`;
-  const tools = plan.tools.filter((x) => !x.optional && !x.included).map((x) => TOOL_INFO[x.id].name.replace("Phillips ", ""));
+  const tools = plan.tools.filter((x) => !x.optional && !x.included).map((x) => web(`tool.${x.id}`));
   return (
     <div className="pane cover">
       <div className="pane-scroll">
@@ -46,17 +48,17 @@ export default function CoverPanel({
           {built && (
             <p className="built-pill">
               <ICheck size={15} strokeWidth={2.6} />
-              Built {new Date(built.at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
               {(() => {
                 const m = buildMinutes(built.ms, built.full, s.minutes);
-                return m ? `, in ${fmtMin(m)}` : "";
+                const date = new Date(built.at).toLocaleDateString(web("lang.code") === "vi" ? "vi-VN" : "en-GB", { day: "numeric", month: "short" });
+                return web(m ? "cover.builtIn" : "cover.built", { date, time: m ? fmtMin(m) : "" });
               })()}
             </p>
           )}
         </header>
 
         {s.variants && s.variants.length > 1 && (
-          <div className="chips sizes" role="list" aria-label="Other sizes">
+          <div className="chips sizes" role="list" aria-label={web("cover.otherSizes")}>
             {chipLabels(s.variants.map((v) => v.label)).map((label, i) => {
               const v = s.variants![i];
               return (
@@ -71,30 +73,32 @@ export default function CoverPanel({
         <dl className="stats">
           <div>
             <dt>
-              <IClock size={16} /> Time
+              <IClock size={16} /> {web("cover.time")}
             </dt>
             <dd>{fmtMin(s.minutes)}</dd>
           </div>
           <div>
-            <dt>{s.people === 2 ? <IPeople size={16} /> : <IPerson size={16} />} People</dt>
-            <dd>{s.people === 2 ? "Two" : "One"}</dd>
+            <dt>
+              {s.people === 2 ? <IPeople size={16} /> : <IPerson size={16} />} {web("cover.people")}
+            </dt>
+            <dd>{web(s.people === 2 ? "cover.two" : "cover.one")}</dd>
           </div>
           <div>
             <dt>
-              <Dots value={s.difficulty} /> Level
+              <Dots value={s.difficulty} /> {web("cover.level")}
             </dt>
-            <dd>{["", "Easy", "Medium", "Patient"][s.difficulty]}</dd>
+            <dd>{["", web("cover.easy"), web("cover.medium"), web("cover.patient")][s.difficulty]}</dd>
           </div>
         </dl>
 
-        <h3 className="section-title">Before you start</h3>
+        <h3 className="section-title">{web("cover.beforeStart")}</h3>
         <ul className="prep">
           <li>
             <span className="prep-ico">
               <IRuler size={18} />
             </span>
             <span>
-              Clear <b>{floorSpace(plan)}</b> of floor and lay the flattened box down as a mat.
+              <Rich text={web("cover.clearFloor", { space: floorSpace(plan) })} />
             </span>
           </li>
           <li>
@@ -102,7 +106,7 @@ export default function CoverPanel({
               <IBox size={18} />
             </span>
             <span>
-              <b>{t.panels} panels</b> and <b>{t.fittings} fittings</b> in {plan.steps.length} steps.
+              <Rich text={web("cover.partsInSteps", { panels: t.panels, fittings: t.fittings, steps: plan.steps.length })} />
             </span>
           </li>
           {tools.length > 0 && (
@@ -111,7 +115,7 @@ export default function CoverPanel({
                 <IWrench size={18} />
               </span>
               <span>
-                You&apos;ll want a <b>{tools.join(" and a ").toLowerCase()}</b>.
+                <Rich text={web("cover.youWant", { tools: tools.join(web("lang.andA")).toLowerCase() })} />
               </span>
             </li>
           )}
@@ -120,7 +124,7 @@ export default function CoverPanel({
               <span className="prep-ico">
                 <IPeople size={18} />
               </span>
-              <span>Ask someone to help with step {t.twoAt.slice(0, 2).join(" and ")}.</span>
+              <span>{web("cover.askHelp", { steps: t.twoAt.slice(0, 2).join(web("lang.and")) })}</span>
             </li>
           )}
           {s.watchOut?.slice(0, 2).map((w) => (
@@ -135,7 +139,7 @@ export default function CoverPanel({
 
         {s.siblings && s.siblings.length > 0 && (
           <>
-            <h3 className="section-title">Other {s.name} products</h3>
+            <h3 className="section-title">{web("cover.otherProducts", { name: s.name })}</h3>
             <div className="chips">
               {s.siblings.slice(0, 6).map((v) => (
                 <Link key={v.slug} href={`/build/${v.slug}`} className="chip ghost">
@@ -150,15 +154,15 @@ export default function CoverPanel({
           <div className="callout note">
             <ISparkle size={18} />
             <div>
-              <b>{s.custom?.fromCover ? "Drawn from the cover" : "Made from your manual"}</b>
+              <b>{web(s.custom?.fromCover ? "cover.scanCoverTitle" : "cover.scanTitle")}</b>
               <span>
                 {s.custom?.fromCover
-                  ? `Together AI only saw the cover, so this is a typical build for this product.${SCAN_ENABLED ? " Scan the inside pages for an exact match." : " Keep the paper manual close."}`
-                  : "Together AI read your pages and drew each step. Check every step against the paper manual before you fix anything."}
+                  ? web("cover.scanCoverBody") + (SCAN_ENABLED ? web("cover.scanCoverBodyScan") : web("cover.scanCoverBodyNoScan"))
+                  : web("cover.scanBody")}
               </span>
               {s.custom?.fromCover && SCAN_ENABLED && (
                 <Link href="/scan" className="callout-link">
-                  Scan the pages
+                  {web("cover.scanPages")}
                 </Link>
               )}
             </div>
@@ -168,12 +172,8 @@ export default function CoverPanel({
             <div className="callout note">
               <ISparkle size={18} />
               <div>
-                <b>{via === "ai" ? "Drafted with Together AI" : "A typical build"}</b>
-                <span>
-                  {via === "ai"
-                    ? "Built from what Together AI knows about this product. If your box looks different, trust the paper manual."
-                    : "We don't know this exact product yet, so this follows a typical build. Keep the paper manual close."}
-                </span>
+                <b>{web(via === "ai" ? "cover.aiTitle" : "cover.guessTitle")}</b>
+                <span>{web(via === "ai" ? "cover.aiBody" : "cover.guessBody")}</span>
                 {via === "guess" && onOwnSteps && (
                   <button className="callout-link plain" onClick={onOwnSteps.act}>
                     {onOwnSteps.text}
@@ -186,43 +186,43 @@ export default function CoverPanel({
         <div className="cover-links">
           {via !== "scan" && (
             <a className="official" href={official} target="_blank" rel="noreferrer">
-              Find the manual on ikea.com <IExternal size={15} />
+              {web("cover.findManual")} <IExternal size={15} />
             </a>
           )}
           <Link className="official" href={`/build/${s.slug}/print`}>
-            <IPrint size={15} /> Print this guide
+            <IPrint size={15} /> {web("cover.print")}
           </Link>
         </div>
-        <p className="cover-note">Not affiliated with IKEA. Check each step against the paper manual in the box.</p>
+        <p className="cover-note">{web("cover.note")}</p>
       </div>
       <div className="pane-foot">
         {resumable ? (
           <>
             <button className="btn primary big" onClick={onResume}>
-              <span>{resume.phase === "steps" ? `Continue at step ${resume.step + 1}` : "Continue"}</span>
+              <span>{resume.phase === "steps" ? web("cover.continueAt", { n: resume.step + 1 }) : web("cover.continue")}</span>
               <IArrowRight />
             </button>
             <div className="foot-row center">
               <button className="btn link" onClick={onStart}>
-                Start again from the beginning
+                {web("cover.startAgain")}
               </button>
             </div>
           </>
         ) : built ? (
           <>
             <button className="btn primary big" onClick={onStart} autoFocus>
-              <span>Build another one</span>
+              <span>{web("cover.buildAnother")}</span>
               <IArrowRight />
             </button>
             <div className="foot-row center">
               <button className="btn link" onClick={onReview}>
-                Look through the steps
+                {web("cover.lookThrough")}
               </button>
             </div>
           </>
         ) : (
           <button className="btn primary big" onClick={onStart} autoFocus>
-            <span>Start building</span>
+            <span>{web("cover.start")}</span>
             <IArrowRight />
           </button>
         )}
@@ -267,7 +267,7 @@ function tidy(t: string) {
 }
 
 export function fmtMin(m: number) {
-  if (m < 60) return `${m} min`;
+  if (m < 60) return tr("common.min", { n: m });
   const h = Math.floor(m / 60), r = m % 60;
-  return r ? `${h} h ${r} min` : `${h} h`;
+  return r ? tr("common.hoursMin", { h, m: r }) : tr("common.hours", { n: h });
 }

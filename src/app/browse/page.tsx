@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import SiteHeader from "@/components/SiteHeader";
+import PageTitle from "@/components/PageTitle";
 import SiteFooter from "@/components/SiteFooter";
+import BrowseHead from "@/components/home/BrowseHead";
 import { Catalog } from "@/components/home/Sections";
-import { PRODUCT_COUNT } from "@/lib/search";
-import { PRODUCTS } from "@/lib/catalog";
 
 export const metadata: Metadata = { title: "All guides | Bygga", alternates: { canonical: "/browse" } };
 
@@ -11,13 +11,9 @@ export default function Page() {
   return (
     <div className="site">
       <SiteHeader />
+      <PageTitle k="doc.browse" />
       <main className="browse">
-        <header className="page-head">
-          <h1>All guides</h1>
-          <p className="lead">
-            {PRODUCT_COUNT.toLocaleString("en-US")} IKEA products in {PRODUCTS.length.toLocaleString("en-US")} sizes, drawn and ready to build.
-          </p>
-        </header>
+        <BrowseHead />
         <Catalog search />
       </main>
       <SiteFooter />

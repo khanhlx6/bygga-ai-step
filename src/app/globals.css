@@ -40,7 +40,8 @@ body {
   color: var(--ink);
   font-family: var(--font);
   font-size: 16px;
-  line-height: 1.5;
+  /* Vietnamese stacks two marks on some letters, so lines get a hair more room */
+  line-height: 1.55;
   letter-spacing: -0.011em;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -328,4 +329,64 @@ a:hover .arrow-out svg + svg {
   stroke: #fff;
   stroke-width: 4px;
   stroke-linejoin: round;
+}
+
+/* ---------- language switch ---------- */
+/* Two letters on a track; the chosen one lifts. One button, so it reads as a switch. */
+.lang {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 34px;
+  padding: 3px;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--ink-3);
+  transition: box-shadow 0.18s;
+}
+.lang:hover {
+  box-shadow: inset 0 0 0 1px var(--ink-3);
+}
+.lang:active {
+  transform: scale(0.97);
+}
+.lang:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.lang-opt {
+  display: grid;
+  place-items: center;
+  width: 33px;
+  height: 26px;
+  border-radius: 999px;
+  transition:
+    background 0.2s,
+    color 0.2s,
+    box-shadow 0.2s;
+}
+.lang-opt.on {
+  background: var(--accent);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  font-weight: 800;
+}
+/* the letter not chosen stays quiet, so the chosen one is the thing you see */
+.lang-opt:not(.on) {
+  color: var(--ink-3);
+}
+.lang.compact {
+  height: 30px;
+  font-size: 11.5px;
+}
+.lang.compact .lang-opt {
+  width: 29px;
+  height: 22px;
 }

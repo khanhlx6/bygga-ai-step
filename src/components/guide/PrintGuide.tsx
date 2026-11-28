@@ -11,15 +11,17 @@ import { useMounted } from "@/lib/useMounted";
 import Thumb from "../Thumb";
 import { LogoMark } from "../Logo";
 import { HwArt } from "../art/Hardware";
-import { TOOL_INFO, ToolArt } from "../art/Tools";
+import { ToolArt } from "../art/Tools";
 import { IArrowLeft, IPeople, IPrint } from "../art/Icons";
 import { fmtMin } from "./CoverPanel";
 import { SITE_URL } from "@/lib/site";
+import { useT } from "@/lib/i18n";
 
 const PER_PAGE = 6;
 
 /** The whole guide on A4: what's in the box first, then six steps to a page, like the paper manual. */
 export default function PrintGuide({ slug }: { slug: string }) {
+  const t = useT();
   const mounted = useMounted();
   const plan = useMemo(() => {
     const spec = catalogSpec(slug) ?? (mounted ? (cachedSpec(slug) ?? loadProgress(slug)?.spec ?? null) : null);
@@ -36,7 +38,7 @@ export default function PrintGuide({ slug }: { slug: string }) {
       <div className="print-doc">
         <div className="print-bar">
           <Link href={`/build/${slug}`} className="btn ghost">
-            <IArrowLeft size={18} /> Open the guide first
+            <IArrowLeft size={18} /> {t("print.openFirst")}
           </Link>
         </div>
       </div>
@@ -45,6 +47,7 @@ export default function PrintGuide({ slug }: { slug: string }) {
 }
 
 function Doc({ plan, slug }: { plan: Plan; slug: string }) {
+  const web = useT();
   const s = plan.spec;
   const t = totals(plan);
   const root = useRef<HTMLDivElement>(null);
@@ -69,38 +72,38 @@ function Doc({ plan, slug }: { plan: Plan; slug: string }) {
   return (
     <div className="print-doc" ref={root}>
       <div className="print-bar">
-        <Link href={`/build/${slug}`} className="btn round small" aria-label="Back to the guide">
+        <Link href={`/build/${slug}`} className="btn round small" aria-label={web("print.backAria")}>
           <IArrowLeft size={18} />
         </Link>
-        <span className="print-status">{done ? `${pages.length + 1} pages, ready to print` : `Drawing step ${Math.min(total, ready + 1)} of ${total}`}</span>
+        <span className="print-status">{done ? web("print.ready", { n: pages.length + 1 }) : web("print.drawing", { n: Math.min(total, ready + 1), total })}</span>
         <button className="btn primary" onClick={() => window.print()} disabled={!done}>
-          <IPrint size={18} /> Print
+          <IPrint size={18} /> {web("print.print")}
         </button>
       </div>
 
       <section className="print-page cover-page">
         <header className="pp-head">
           <LogoMark size={28} />
-          <span>Assembly guide</span>
+          <span>{web("print.assemblyGuide")}</span>
         </header>
         <h1>{s.name}</h1>
         <p className="pp-variant">{s.variant}</p>
         <p className="pp-facts">
-          {fmtMin(s.minutes)} &middot; {s.people === 2 ? "two people" : "one person"} &middot; {total} steps &middot; {t.panels} panels &middot; {t.fittings} fittings
+          {fmtMin(s.minutes)} &middot; {web(s.people === 2 ? "print.twoPeople" : "print.onePerson")} &middot; {web("print.steps", { n: total })} &middot; {web("print.panels", { n: t.panels })} &middot; {web("print.fittings", { n: t.fittings })}
         </p>
         <div className="pp-hero">
           <Thumb id={id} plan={plan} mode={{ kind: "assembled" }} w={640} h={420} />
         </div>
         {tools.length > 0 && (
           <>
-            <h2>Tools</h2>
+            <h2>{web("print.tools")}</h2>
             <ul className="pp-tools">
               {tools.map((x) => (
                 <li key={x.id}>
                   <ToolArt id={x.id} size={44} />
                   <span>
-                    {TOOL_INFO[x.id].name}
-                    {x.optional ? " (nice to have)" : ""}
+                    {web(`tool.${x.id}`)}
+                    {x.optional ? web("print.niceToHave") : ""}
                   </span>
                 </li>
               ))}
@@ -109,7 +112,7 @@ function Doc({ plan, slug }: { plan: Plan; slug: string }) {
         )}
         <div className="pp-cols">
           <div>
-            <h2>Panels</h2>
+            <h2>{web("print.panelsHead")}</h2>
             <ul className="pp-parts">
               {plan.parts
                 .filter((p) => !p.extra)
@@ -123,7 +126,7 @@ function Doc({ plan, slug }: { plan: Plan; slug: string }) {
             </ul>
           </div>
           <div>
-            <h2>Fittings</h2>
+            <h2>{web("print.fittingsHead")}</h2>
             <ul className="pp-hw">
               {plan.hardware.map((h) => (
                 <li key={h.id}>
@@ -132,7 +135,7 @@ function Doc({ plan, slug }: { plan: Plan; slug: string }) {
                   </span>
                   <span>
                     {h.name} <small>{h.spec}</small>
-                    {h.notIncluded ? <small> (not in the box)</small> : null}
+                    {h.notIncluded ? <small>{web("print.notInBox")}</small> : null}
                   </span>
                   <em>{h.qty}&times;</em>
                 </li>
@@ -141,8 +144,8 @@ function Doc({ plan, slug }: { plan: Plan; slug: string }) {
           </div>
         </div>
         <footer className="pp-foot">
-          <span>Follow it in 3D, read out loud: {url}</span>
-          <span>Not affiliated with IKEA. Check each step against the paper manual.</span>
+          <span>{web("print.follow", { url })}</span>
+          <span>{web("print.notAffiliated")}</span>
         </footer>
       </section>
 
@@ -167,7 +170,7 @@ function Doc({ plan, slug }: { plan: Plan; slug: string }) {
                       </span>
                     )}
                     {st.people === 2 && (
-                      <span className="ps-two" title="Two people">
+                      <span className="ps-two" title={web("step.warnTwo")}>
                         <IPeople size={18} />
                       </span>
                     )}
@@ -175,7 +178,7 @@ function Doc({ plan, slug }: { plan: Plan; slug: string }) {
                   <Thumb id={id} plan={plan} mode={{ kind: "step", index: i }} w={520} h={360} className="ps-art" />
                   <p className="ps-title">
                     {st.title}
-                    {st.repeat && st.repeat > 1 ? ` (do this ${st.repeat} times)` : ""}
+                    {st.repeat && st.repeat > 1 ? web("print.doThis", { n: st.repeat }) : ""}
                   </p>
                 </article>
               );

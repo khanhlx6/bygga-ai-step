@@ -12,6 +12,7 @@ import Drawing from "../Drawing";
 import { useUserKey } from "@/lib/userKey";
 import { Dots } from "../guide/ui";
 import { IArrowRight, IClock, IClose, ISearch } from "../art/Icons";
+import { getLang, useT } from "@/lib/i18n";
 
 /** Tabs over the kinds of furniture. Kids and Outdoor cut across them, by keyword. */
 export const CATS: { id: string; label: string; kinds?: Kind[]; tag?: string }[] = [
@@ -47,11 +48,12 @@ const inCat = (e: CatalogEntry, c: (typeof CATS)[number]) =>
 const PAGE = 24;
 
 export function ProductCard({ e, i = 0 }: { e: CatalogEntry; i?: number }) {
+  const t = useT();
   return (
     <motion.div layout initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97 }} transition={{ duration: 0.4, delay: Math.min(0.3, (i % 12) * 0.03), ease: [0.22, 1, 0.36, 1] }}>
       <Link href={`/build/${e.slug}`} className="pcard">
         <span className="pcard-art">
-          <Drawing name={e.slug} fallback={e.kind ? `kind-${e.kind}` : undefined} w={420} h={320} className="pcard-thumb" alt={`${e.name} line drawing`} eager={i < 6} />
+          <Drawing name={e.slug} fallback={e.kind ? `kind-${e.kind}` : undefined} w={420} h={320} className="pcard-thumb" alt={t("card.alt", { name: e.name })} eager={i < 6} />
         </span>
         <span className="pcard-text">
           <span className="pcard-top">
@@ -63,7 +65,7 @@ export function ProductCard({ e, i = 0 }: { e: CatalogEntry; i?: number }) {
           <span className="pcard-variant">{e.variant}</span>
           <span className="pcard-meta">
             <span>
-              <IClock size={15} /> {e.minutes < 60 ? `${e.minutes} min` : `${Math.round(e.minutes / 6) / 10} h`}
+              <IClock size={15} /> {e.minutes < 60 ? t("common.min", { n: e.minutes }) : t("card.hours", { n: (Math.round(e.minutes / 6) / 10).toLocaleString(getLang() === "vi" ? "vi-VN" : "en-US") })}
             </span>
             <Dots value={e.difficulty} />
             <span className="pcard-cat">{e.category}</span>
@@ -79,6 +81,7 @@ export function ProductCard({ e, i = 0 }: { e: CatalogEntry; i?: number }) {
  * a page of cards at a time (each card's drawing renders only while it is on screen).
  */
 export function Catalog({ limit, search }: { limit?: number; search?: boolean }) {
+  const t = useT();
   const [cat, setCat] = useState("all");
   const [q, setQ] = useState("");
   const [more, setMore] = useState({ view: "", n: PAGE });
@@ -128,19 +131,19 @@ export function Catalog({ limit, search }: { limit?: number; search?: boolean })
         {search && (
           <label className="cat-search">
             <ISearch size={20} />
-            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or article number" aria-label="Filter by name or article number" enterKeyHint="search" autoComplete="off" spellCheck={false} />
+            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("cat.searchPlaceholder")} aria-label={t("cat.searchAria")} enterKeyHint="search" autoComplete="off" spellCheck={false} />
             {q && (
-              <button type="button" className="cat-clear" onClick={() => setQ("")} aria-label="Clear filter">
+              <button type="button" className="cat-clear" onClick={() => setQ("")} aria-label={t("cat.clear")}>
                 <IClose size={16} />
               </button>
             )}
           </label>
         )}
-        <div className="cat-tabs" role="tablist">
+        <div className="cat-tabs" role="tablist" aria-label={t("cat.tabs")}>
           {CATS.map((c) => (
             <button key={c.id} role="tab" aria-selected={cat === c.id} className={"cat-tab" + (cat === c.id ? " on" : "")} onClick={() => setCat(c.id)}>
               {cat === c.id && <motion.i layoutId={"cat-bg" + (search ? "b" : "h")} className="cat-bg" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
-              <span>{c.label}</span>
+              <span>{t("cat." + c.id)}</span>
               {counts && <small className="cat-n">{counts.get(c.id)}</small>}
             </button>
           ))}
@@ -156,14 +159,14 @@ export function Catalog({ limit, search }: { limit?: number; search?: boolean })
       {list.length === 0 && (
         <div className="empty">
           {no && !articles ? (
-            <p>Looking up that article number</p>
+            <p>{t("cat.looking")}</p>
           ) : no ? (
-            <p>No guide for that article number yet. Try the name on the box.</p>
+            <p>{t("cat.noArticle")}</p>
           ) : (
             <>
-              <p>Nothing here matches &ldquo;{q.trim()}&rdquo;.</p>
+              <p>{t("cat.nothing", { q: q.trim() })}</p>
               <Link href={`/build/${slugify(q)}?q=${encodeURIComponent(q.trim())}`} className="empty-go">
-                Make a guide for {q.trim()} <IArrowRight size={16} />
+                {t("cat.makeOne", { q: q.trim() })} <IArrowRight size={16} />
               </Link>
             </>
           )}
@@ -172,11 +175,9 @@ export function Catalog({ limit, search }: { limit?: number; search?: boolean })
       {!limit && list.length > shown.length && (
         <div className="cat-more">
           <button type="button" className="cat-more-btn" onClick={() => setMore({ view, n: n + PAGE })}>
-            Show {Math.min(PAGE, list.length - shown.length)} more
+            {t("cat.showMore", { n: Math.min(PAGE, list.length - shown.length) })}
           </button>
-          <span>
-            {shown.length} of {list.length}
-          </span>
+          <span>{t("common.ofN", { a: shown.length, b: list.length })}</span>
         </div>
       )}
     </div>

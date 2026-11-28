@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import SiteHeader from "@/components/SiteHeader";
+import PageTitle from "@/components/PageTitle";
 import Workshop from "@/components/workshop/Workshop";
 import SiteFooter from "@/components/SiteFooter";
 
@@ -10,6 +11,7 @@ export default function Page() {
   return (
     <div className="site">
       <SiteHeader />
+      <PageTitle k="doc.workshop" />
       <main>
         <Workshop />
       </main>

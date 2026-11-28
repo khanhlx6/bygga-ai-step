@@ -2989,6 +2989,15 @@ button.pic:disabled {
   .tb-actions .icon-btn:not(:last-child):not(.live) {
     display: none;
   }
+  /* the language switch stays within reach on a phone, a size down */
+  .tb-actions .lang.compact {
+    height: 28px;
+    margin-right: 2px;
+  }
+  .tb-actions .lang.compact .lang-opt {
+    width: 26px;
+    height: 20px;
+  }
   .pane-scroll {
     padding: 22px 18px 18px;
   }

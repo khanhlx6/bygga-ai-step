@@ -30,7 +30,8 @@ import Drawing from "../Drawing";
 import { haptic, micSupported, primeListening, useListener, useWakeLock, type Mic } from "./hooks";
 import { playDone, playStep, playTick, setSound, soundOn } from "./sound";
 import { mediaSession, voice } from "./voice";
-import { LINES, builtLine, needsLine, spokenAnswer, stepLines, toolsLine, whereLine } from "@/lib/voice/script";
+import { LINES as EN_LINES, builtLine as enBuilt, needsLine as enNeeds, spokenAnswer, stepLines as enStep, toolsLine as enTools, whereLine as enWhere } from "@/lib/voice/script";
+import { VI_LINES, viSpokenAnswer } from "@/lib/voice/vi";
 import { hearIntent, type Intent } from "@/lib/voice/commands";
 import { useMounted } from "@/lib/useMounted";
 import { getUserKey, keyHeaders, useUserKey } from "@/lib/userKey";
@@ -38,11 +39,15 @@ import KeyModal, { type KeyTrouble, type KeyWhy } from "../KeyModal";
 import { decodeSpec } from "@/lib/scan/share";
 import { track } from "@vercel/analytics";
 import { SCAN_ENABLED } from "@/lib/site";
+import { tr, useLang, useT } from "@/lib/i18n";
+import LanguageToggle from "../LanguageToggle";
+import Rich from "../Rich";
 
 type Via = "catalog" | "ai" | "guess" | "scan";
 
 export default function GuideApp({ slug, query, step, kind }: { slug: string; query?: string; step?: number; kind?: string }) {
   const router = useRouter();
+  const lang = useLang();
   const mounted = useMounted();
   const picked = KIND_LABELS.some((k) => k.kind === kind) ? (kind as Kind) : null;
   const isScan = slug.startsWith("scan-");
@@ -92,9 +97,11 @@ export default function GuideApp({ slug, query, step, kind }: { slug: string; qu
   const status = spec ? "ready" : scanGone ? "scangone" : result ? (result.error ? "error" : "notfound") : "loading";
   const suggestions = result?.suggestions ?? [];
 
+  // one switch: clips and the paid voice in English, the free Google voice in Vietnamese
   useEffect(() => {
-    voice.live = !!key;
-  }, [key]);
+    voice.vi = lang === "vi";
+    voice.live = !voice.vi && !!key;
+  }, [key, lang]);
 
   // resolve unknown products through the API
   useEffect(() => {
@@ -152,21 +159,21 @@ export default function GuideApp({ slug, query, step, kind }: { slug: string; qu
 
   if (status === "scangone")
     return (
-      <Shell title="Scanned guide">
+      <Shell title={tr("nf.scannedTitle")}>
         <div className="notfound">
           <Figure pose="think" bubble="?" size={120} />
-          <h1>This guide lives on another device</h1>
-          <p className="sub">Scanned guides are saved in the browser that made them. Ask for a share link from the done screen{SCAN_ENABLED ? ", or scan the manual again" : ""}.</p>
+          <h1>{tr("nf.otherDevice")}</h1>
+          <p className="sub">{tr(SCAN_ENABLED ? "nf.otherDeviceBodyScan" : "nf.otherDeviceBody")}</p>
           <Link href={SCAN_ENABLED ? "/scan" : "/"} className="btn primary">
-            {SCAN_ENABLED ? "Scan a manual" : "Back to search"}
+            {tr(SCAN_ENABLED ? "nf.scanAgain" : "nf.backSearch")}
           </Link>
         </div>
       </Shell>
     );
   if (status === "loading")
     return (
-      <Shell title={isScan ? "Scanned guide" : q.toUpperCase()}>
-        <Loader query={isScan ? "your guide" : q} ai={ai} />
+      <Shell title={isScan ? tr("nf.scannedTitle") : q.toUpperCase()}>
+        <Loader query={isScan ? tr("loader.yourGuide") : q} ai={ai} />
       </Shell>
     );
   if (status === "notfound" || status === "error" || !plan)
@@ -191,12 +198,12 @@ export default function GuideApp({ slug, query, step, kind }: { slug: string; qu
   const ownSteps =
     via === "guess" && !initial && mounted && !loadProgress(slug)
       ? !ai
-        ? { text: `Add your Together AI key for ${plan.spec.name}'s own steps`, act: () => setAskKey("") }
+        ? { text: tr("own.add", { name: plan.spec.name }), act: () => setAskKey("") }
         : trouble === "key"
-          ? { text: `Together turned your key away. Fix it for ${plan.spec.name}'s own steps`, act: () => setAskKey("key") }
+          ? { text: tr("own.fix", { name: plan.spec.name }), act: () => setAskKey("key") }
           : trouble === "credits"
-            ? { text: "Your Together credit ran out. Top it up, then tap here to try again", act: again }
-            : { text: `Try again for ${plan.spec.name}'s own steps`, act: again }
+            ? { text: tr("own.credits"), act: again }
+            : { text: tr("own.again", { name: plan.spec.name }), act: again }
       : undefined;
   return (
     <>
@@ -210,11 +217,14 @@ function Shell({ title, children }: { title: string; children: React.ReactNode }
   return (
     <div className="guide shell">
       <header className="topbar">
-        <Link href="/" className="home-btn" aria-label="Bygga home">
+        <Link href="/" className="home-btn" aria-label={tr("guide.home")}>
           <LogoMark size={34} />
         </Link>
         <div className="tb-title">
           <b>{title}</b>
+        </div>
+        <div className="tb-actions">
+          <LanguageToggle compact />
         </div>
       </header>
       <main className="shell-main">{children}</main>
@@ -243,6 +253,7 @@ function NotFound({
   onAddKey: () => void;
   onRetry: () => void;
 }) {
+  const t = useT();
   const name = query.split(" ")[0].toUpperCase();
   const what = ikea?.toLowerCase();
   const kinds = KIND_LABELS;
@@ -250,10 +261,10 @@ function NotFound({
     return (
       <div className="notfound">
         <Figure pose="think" bubble="?" size={120} />
-        <h1>Something went wrong</h1>
-        <p className="sub">Check your connection and try again.</p>
+        <h1>{t("nf.wentWrong")}</h1>
+        <p className="sub">{t("nf.checkConnection")}</p>
         <Link href="/" className="btn primary">
-          Back to search
+          {t("nf.backSearch")}
         </Link>
       </div>
     );
@@ -264,21 +275,19 @@ function NotFound({
         <div>
           {what ? (
             <>
-              <h1>
-                {name} is {/^[aeiou]/.test(what) ? "an" : "a"} {what}
-              </h1>
+              <h1>{t(/^[aeiou]/.test(what) ? "nf.isAn" : "nf.isA", { name, what })}</h1>
               <p className="sub">
-                We can&apos;t draw {what.replace(/s$/, "")}s step by step yet, so trust the paper manual for this one.{" "}
+                {t("nf.cantDraw", { what: what.replace(/s$/, "") })}{" "}
                 <a href={`https://www.ikea.com/search/?q=${encodeURIComponent(name)}`} target="_blank" rel="noreferrer">
-                  Find it on ikea.com
+                  {t("nf.findOnIkea")}
                 </a>
-                . If it looks like one of these, a typical build can still help.
+                {t("nf.looksLikeOne")}
               </p>
             </>
           ) : (
             <>
-              <h1>What does {name} look like?</h1>
-              <p className="sub">We don&apos;t have {name} on file yet. Pick the closest shape and we&apos;ll walk you through a typical build.</p>
+              <h1>{t("nf.whatLooksLike", { name })}</h1>
+              <p className="sub">{t("nf.notOnFile", { name })}</p>
             </>
           )}
         </div>
@@ -289,24 +298,24 @@ function NotFound({
           <span>
             {trouble === "credits" ? (
               <>
-                <b>Your Together credit ran out.</b>{" "}
+                <b>{t("nf.creditsBold")}</b>{" "}
                 <a href="https://api.together.ai/settings/billing" target="_blank" rel="noreferrer">
-                  Top it up
+                  {t("nf.topUp")}
                 </a>{" "}
-                and AI can work out {name}&apos;s own steps.
+                {t("nf.creditsRest", { name })}
               </>
             ) : trouble === "key" ? (
               <>
-                <b>Together turned your key away.</b> Fix it and AI can work out {name}&apos;s own steps.
+                <b>{t("nf.keyRefusedBold")}</b> {t("nf.keyRefusedRest", { name })}
               </>
             ) : (
               <>
-                <b>Want {name}&apos;s own steps?</b> Add your Together AI key and AI works them out, for about a cent.
+                <b>{t("nf.wantOwnBold", { name })}</b> {t("nf.wantOwnRest")}
               </>
             )}
           </span>
           <button className="btn nf-ai-go" onClick={trouble === "credits" ? onRetry : onAddKey}>
-            {trouble === "credits" ? "Try again" : trouble ? "Fix it" : "Add key"}
+            {t(trouble === "credits" ? "nf.tryAgain" : trouble ? "nf.fixIt" : "nf.addKey")}
           </button>
         </div>
       )}
@@ -315,14 +324,14 @@ function NotFound({
           <motion.div key={k.kind} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.025 }}>
             <Link className="kind-card" href={`/build/${slug}?q=${encodeURIComponent(query)}&kind=${k.kind}`}>
               <Drawing name={"kind-" + k.kind} w={200} h={150} className="kind-thumb" eager />
-              <span>{k.label}</span>
+              <span>{t("kind." + k.kind)}</span>
             </Link>
           </motion.div>
         ))}
       </div>
       {suggestions.length > 0 && (
         <div className="chips center">
-          <span className="muted">Or did you mean</span>
+          <span className="muted">{t("nf.orDidYouMean")}</span>
           {suggestions.map((s) => (
             <Link key={s} className="chip" href={`/build/${encodeURIComponent(s.toLowerCase().replace(/\s+/g, "-"))}?q=${encodeURIComponent(s)}`}>
               {s}
@@ -334,7 +343,7 @@ function NotFound({
         <Link href="/scan" className="scan-link nf-scan">
           <IScan size={17} />
           <span>
-            Not from IKEA? <u>Scan its paper manual</u>
+            <Rich text={t("home.notFromIkea")} />
           </span>
         </Link>
       )}
@@ -345,6 +354,16 @@ function NotFound({
 /* ------------------------------------------------------------------ */
 
 function Guide({ plan, slug, via, ai, startStep, onOwnSteps }: { plan: Plan; slug: string; via: Via; ai: boolean; startStep?: number; onOwnSteps?: { text: string; act: () => void } }) {
+  const t = useT();
+  const lang = useLang();
+  const vi = lang === "vi";
+  // the voice's own words: same lines, same order, in the page's language
+  const LINES = vi ? VI_LINES : EN_LINES;
+  const stepLines = vi ? VI_LINES.step : enStep;
+  const needsLine = vi ? VI_LINES.needs : enNeeds;
+  const toolsLine = vi ? VI_LINES.tools : enTools;
+  const whereLine = vi ? VI_LINES.where : enWhere;
+  const builtLine = vi ? VI_LINES.builtFor : enBuilt;
   const steps = plan.steps;
   const deep = startStep ? Math.min(startStep, steps.length) - 1 : null;
   const [phase, setPhase] = useState<Phase>(deep !== null ? "steps" : "cover");
@@ -484,8 +503,8 @@ function Guide({ plan, slug, via, ai, startStep, onOwnSteps }: { plan: Plan; slu
         playStep();
         const n = step + 1;
         const half = Math.floor(steps.length / 2);
-        if (steps.length >= 6 && n === half) showToast("Halfway there. Nice work.");
-        else if (n === steps.length - 1 && steps.length >= 4) showToast("Last step coming up.");
+        if (steps.length >= 6 && n === half) showToast(t("guide.halfway"));
+        else if (n === steps.length - 1 && steps.length >= 4) showToast(t("guide.lastStepToast"));
         go("steps", n);
       } else {
         playDone();
@@ -498,7 +517,7 @@ function Guide({ plan, slug, via, ai, startStep, onOwnSteps }: { plan: Plan; slu
         setBuilt((b) => (!b ? { at: Date.now(), ms, full } : full && (!b.full || !b.ms || ms < b.ms) ? { ...b, ms, full } : b));
       }
     }
-  }, [phase, step, steps.length, go, showToast, seen, plan.spec.name, slug]);
+  }, [phase, step, steps.length, go, showToast, seen, plan.spec.name, slug, t]);
 
   const back = useCallback(() => {
     if (phase === "tools") go("cover", undefined, -1);
@@ -588,17 +607,18 @@ function Guide({ plan, slug, via, ai, startStep, onOwnSteps }: { plan: Plan; slu
       const m = micRef.current;
       voice.say([listen && (m === "on" || m === "asking" || m === "off") ? LINES.sayNext : LINES.tapNext]);
     });
-  }, [plan, step]);
+  }, [plan, step, LINES, stepLines]);
 
   // with no key yet, turning the voice on first says what a key adds; once skipped, it just reads for the rest of the visit
   const turnOnVoice = useCallback(() => {
-    if (getUserKey() || !micSupported() || skippedKey()) return startVoice();
+    // in Vietnamese the reading is free: no key is needed to hear a step
+    if (lang === "vi" || getUserKey() || !micSupported() || skippedKey()) return startVoice();
     // still inside the tap: Safari lets sound start later only if it was unlocked here
     voice.unlock();
     primeListening();
     setAskKey({ why: "voice", then: "voice" });
     voice.readable(stepLines(plan, step)).then(setReadable);
-  }, [startVoice, plan, step]);
+  }, [startVoice, plan, step, lang]);
 
   const stopVoice = useCallback((confirm = false) => {
     setVoiceOn(false);
@@ -625,7 +645,8 @@ function Guide({ plan, slug, via, ai, startStep, onOwnSteps }: { plan: Plan; slu
     }, 250);
     if (step + 1 < steps.length) voice.prefetch(stepLines(plan, step + 1));
     return () => clearTimeout(t);
-  }, [voiceOn, phase, step, plan, steps.length]);
+    // a language switch re-reads the step in the new voice
+  }, [voiceOn, phase, step, plan, steps.length, vi]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const run = (intent: Intent) => {
     haptic(10);
@@ -720,9 +741,13 @@ function Guide({ plan, slug, via, ai, startStep, onOwnSteps }: { plan: Plan; slu
     micRef.current = mic;
   }, [mic]);
 
-  const speakAnswer = useCallback((text: string) => {
-    if (live.current.voiceOn) voice.say(spokenAnswer(text));
-  }, []);
+  const speakAnswer = useCallback(
+    (text: string) => {
+      if (!live.current.voiceOn) return;
+      voice.say(vi ? viSpokenAnswer(text) : spokenAnswer(text));
+    },
+    [vi],
+  );
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -741,7 +766,7 @@ function Guide({ plan, slug, via, ai, startStep, onOwnSteps }: { plan: Plan; slu
   useEffect(() => {
     if (!voiceOn || phase !== "steps") return;
     return mediaSession(
-      { title: `Step ${step + 1} of ${steps.length}`, artist: plan.spec.name },
+      { title: t("step.of", { n: step + 1, total: steps.length }), artist: plan.spec.name },
       {
         next: () => !live.current.asking && live.current.next(),
         back: () => !live.current.asking && live.current.back(),
@@ -749,14 +774,15 @@ function Guide({ plan, slug, via, ai, startStep, onOwnSteps }: { plan: Plan; slu
         pause: () => voice.stop(),
       },
     );
-  }, [voiceOn, phase, step, steps.length, plan]);
+    // a language switch re-reads the step in the new voice
+  }, [voiceOn, phase, step, steps.length, plan, vi]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const s = plan.spec;
     // the cover keeps the page's own title; steps and the end say where you are
     document.title =
-      phase === "steps" ? `Step ${step + 1} of ${steps.length}, ${s.name} | Bygga` : phase === "done" ? `Built: ${s.name} | Bygga` : `${s.name} ${s.variant.toLowerCase()}: assembly step by step | Bygga`;
-  }, [phase, step, steps.length, plan.spec]);
+      phase === "steps" ? t("doc.step", { n: step + 1, total: steps.length, name: s.name }) : phase === "done" ? t("doc.built", { name: s.name }) : t("doc.cover", { name: s.name, variant: s.variant.toLowerCase() });
+  }, [phase, step, steps.length, plan.spec, t]);
 
   const mode: StageMode = useMemo(() => {
     if (phase === "cover") return introPlayed || resume ? { kind: "assembled", turntable: true, dims: true } : { kind: "intro", dims: true };
@@ -777,7 +803,7 @@ function Guide({ plan, slug, via, ai, startStep, onOwnSteps }: { plan: Plan; slu
   return (
     <div className="guide" data-phase={phase} data-voice={voiceOn ? "on" : undefined}>
       <header className="topbar">
-        <Link href="/" className="home-btn" aria-label="Bygga home">
+        <Link href="/" className="home-btn" aria-label={tr("guide.home")}>
           <LogoMark size={34} />
         </Link>
         <div className="tb-title">
@@ -786,8 +812,9 @@ function Guide({ plan, slug, via, ai, startStep, onOwnSteps }: { plan: Plan; slu
         </div>
         <Stepper phase={phase} step={step} total={steps.length} reached={reached} onJump={jump} />
         <div className="tb-actions">
+          <LanguageToggle compact />
           {phase === "steps" && (
-            <button className="icon-btn" onClick={() => setOverview(true)} aria-label="All steps" data-tip="All steps">
+            <button className="icon-btn" onClick={() => setOverview(true)} aria-label={t("guide.allSteps")} data-tip={t("guide.allSteps")}>
               <IGrid />
             </button>
           )}
@@ -798,26 +825,26 @@ function Guide({ plan, slug, via, ai, startStep, onOwnSteps }: { plan: Plan; slu
               setSoundState(!sound);
             }}
             aria-pressed={sound}
-            aria-label={sound ? "Sound on" : "Sound off"}
-            data-tip={sound ? "Sound on" : "Sound off"}
+            aria-label={t(sound ? "guide.soundOn" : "guide.soundOff")}
+            data-tip={t(sound ? "guide.soundOn" : "guide.soundOff")}
           >
             {sound ? <ISound /> : <ISoundOff />}
           </button>
           {phase === "steps" && (
-            <button className={"voice-btn" + (voiceOn ? " on" : "")} onClick={() => (voiceOn ? stopVoice() : turnOnVoice())} aria-pressed={voiceOn} aria-label={voiceOn ? "Turn voice off" : "Turn voice on"} data-tip="Voice (V)">
+            <button className={"voice-btn" + (voiceOn ? " on" : "")} onClick={() => (voiceOn ? stopVoice() : turnOnVoice())} aria-pressed={voiceOn} aria-label={t(voiceOn ? "guide.voiceOff" : "guide.voiceTurnOn")} data-tip={t("guide.voiceTip")}>
               <IMic size={18} />
-              <span>{voiceOn ? "Voice on" : "Voice"}</span>
+              <span>{t(voiceOn ? "guide.voiceOn" : "guide.voice")}</span>
             </button>
           )}
           <Feedback ctx={{ slug: plan.spec.slug ?? slug, name: plan.spec.name, variant: plan.spec.variant, phase, step: phase === "steps" ? step + 1 : undefined }} />
-          <button className="icon-btn" onClick={() => setHelp({})} aria-label="Help" data-tip="Help">
+          <button className="icon-btn" onClick={() => setHelp({})} aria-label={t("guide.help")} data-tip={t("guide.help")}>
             <IHelp />
           </button>
         </div>
       </header>
 
       <main className="guide-main">
-        <section className="sheet" aria-label="Assembly drawing">
+        <section className="sheet" aria-label={t("guide.assemblyDrawing")}>
           <StageView
             plan={plan}
             mode={mode}
@@ -886,26 +913,26 @@ function Guide({ plan, slug, via, ai, startStep, onOwnSteps }: { plan: Plan; slu
 
           {phase === "steps" && (
             <div className="stage-ctl">
-              <button className="icon-btn float" onClick={() => stage.current?.replay()} aria-label="Replay animation" data-tip="Replay (R)">
+              <button className="icon-btn float" onClick={() => stage.current?.replay()} aria-label={t("guide.replay")} data-tip={t("guide.replayTip")}>
                 <IReplay />
               </button>
-              <button className="icon-btn float" onClick={() => setPaused((p) => !p)} aria-label={paused ? "Play" : "Pause"} data-tip={paused ? "Play" : "Pause"}>
+              <button className="icon-btn float" onClick={() => setPaused((p) => !p)} aria-label={t(paused ? "guide.play" : "guide.pause")} data-tip={t(paused ? "guide.play" : "guide.pause")}>
                 {paused ? <IPlay /> : <IPause />}
               </button>
               <button className={"pill-btn float" + (slow ? " on" : "")} onClick={() => setSlow(!slow)} aria-pressed={slow}>
-                Slow
+                {t("guide.slow")}
               </button>
               <AnimatePresence>
                 {moved && (
                   <motion.button initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} className="pill-btn float" onClick={() => stage.current?.resetView()}>
-                    <IRotate size={15} /> Reset view
+                    <IRotate size={15} /> {t("guide.resetView")}
                   </motion.button>
                 )}
               </AnimatePresence>
             </div>
           )}
-          {phase === "steps" && step === 0 && !moved && <span className="drag-hint">Drag to turn it around</span>}
-          {phase === "parts" && <span className="sheet-caption">Lay your panels out like this</span>}
+          {phase === "steps" && step === 0 && !moved && <span className="drag-hint">{t("guide.dragHint")}</span>}
+          {phase === "parts" && <span className="sheet-caption">{t("guide.layoutCaption")}</span>}
           {voiceOn && phase === "steps" && (
             <div className="listening" role="status">
               <span className={"eq" + (speaking ? " on" : "")} aria-hidden="true">
@@ -915,30 +942,30 @@ function Guide({ plan, slug, via, ai, startStep, onOwnSteps }: { plan: Plan; slu
               </span>
               <span className="listening-text">
                 {!canListen && mounted && micSupported()
-                  ? "Reading aloud"
+                  ? t("listen.reading")
                   : mic === "refused"
-                    ? "Together turned your key away"
+                    ? t("listen.keyRefused")
                     : mic === "credits"
-                      ? "Your Together credit ran out"
+                      ? t("listen.credits")
                       : heard
-                  ? `Heard “${heard}”`
-                  : mic === "on"
-                    ? "Say “next” when you're ready"
-                    : mic === "paused"
-                      ? "Tap anywhere to keep listening"
-                      : mic === "asking"
-                        ? "Allow the microphone, then say “next”"
-                        : mic === "denied"
-                          ? "Mic is blocked. Tap done to move on"
-                          : mic === "busy"
-                            ? "Another app has the mic. Tap done to move on"
-                            : mic === "nomic"
-                              ? "No microphone found. Tap done to move on"
-                              : mic === "offline"
-                                ? "Can't listen right now. Tap done to move on"
-                                : mic === "unsupported" || !canListen
-                                  ? "Reading aloud. Tap done to move on"
-                                  : "Turning on the mic"}
+                        ? t("listen.heard", { text: heard })
+                        : mic === "on"
+                          ? t("listen.sayNext")
+                          : mic === "paused"
+                            ? t("listen.paused")
+                            : mic === "asking"
+                              ? t("listen.asking")
+                              : mic === "denied"
+                                ? t("listen.denied")
+                                : mic === "busy"
+                                  ? t("listen.busy")
+                                  : mic === "nomic"
+                                    ? t("listen.nomic")
+                                    : mic === "offline"
+                                      ? t("listen.offline")
+                                      : mic === "unsupported" || !canListen
+                                        ? t("listen.unsupported")
+                                        : t("listen.turningOn")}
               </span>
               {((!canListen && mounted && micSupported()) || mic === "refused" || mic === "credits") && (
                 <button
@@ -948,14 +975,14 @@ function Guide({ plan, slug, via, ai, startStep, onOwnSteps }: { plan: Plan; slu
                     setAskKey(mic === "refused" ? { why: "key", trouble: "key" } : mic === "credits" ? { why: "key", trouble: "credits" } : { why: "voice", then: "tip" });
                   }}
                 >
-                  {mic === "credits" ? "Top up" : mic === "refused" ? "Fix key" : "Turn on “next”"}
+                  {t(mic === "credits" ? "listen.topUp" : mic === "refused" ? "listen.fixKey" : "listen.turnOnNext")}
                 </button>
               )}
             </div>
           )}
           {(via === "ai" || via === "scan") && phase === "cover" && (
             <span className="sheet-caption ai">
-              <ISparkle size={15} /> {via === "scan" ? "Made from your manual with Together AI" : "Drafted with Together AI"}
+              <ISparkle size={15} /> {t(via === "scan" ? "guide.aiScan" : "guide.aiDraft")}
             </span>
           )}
         </section>
@@ -1064,7 +1091,7 @@ function Guide({ plan, slug, via, ai, startStep, onOwnSteps }: { plan: Plan; slu
           <KeyModal
             why={askKey.why}
             trouble={askKey.trouble}
-            skip={askKey.then === "voice" && readable ? "Just read it aloud" : undefined}
+            skip={askKey.then === "voice" && readable ? t("key.justRead") : undefined}
             onSkip={() => {
               setAskKey(null);
               skipKey();
@@ -1134,23 +1161,19 @@ function toggle(s: Set<string>, id: string) {
 
 /** Where you are: Tools, Parts, Build, Done. Earlier phases can be revisited. */
 function Stepper({ phase, step, total, reached, onJump }: { phase: Phase; step: number; total: number; reached: number; onJump: (p: Phase) => void }) {
-  const items: { id: Phase; label: string }[] = [
-    { id: "tools", label: "Tools" },
-    { id: "parts", label: "Parts" },
-    { id: "steps", label: "Build" },
-    { id: "done", label: "Done" },
-  ];
+  const t = useT();
+  const items: Phase[] = ["tools", "parts", "steps", "done"];
   const cur = PHASES.indexOf(phase);
   return (
-    <nav className="stepper" aria-label="Progress">
-      {items.map((it) => {
-        const idx = PHASES.indexOf(it.id);
+    <nav className="stepper" aria-label={t("guide.progress")}>
+      {items.map((id) => {
+        const idx = PHASES.indexOf(id);
         const state = idx < cur ? "done" : idx === cur ? "now" : "next";
-        const can = idx <= reached && idx !== cur && it.id !== "done";
-        const building = it.id === "steps" && phase === "steps";
+        const can = idx <= reached && idx !== cur && id !== "done";
+        const building = id === "steps" && phase === "steps";
         return (
-          <button key={it.id} className={"stp " + state} disabled={!can} onClick={() => onJump(it.id)} aria-current={state === "now" ? "step" : undefined}>
-            {it.label}
+          <button key={id} className={"stp " + state} disabled={!can} onClick={() => onJump(id)} aria-current={state === "now" ? "step" : undefined}>
+            {t(`guide.phase.${id}`)}
             {building && (
               <span className="stp-n">
                 {step + 1}/{total}
