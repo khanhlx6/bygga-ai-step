@@ -8,6 +8,7 @@ import "./home.css";
 import "./scan.css";
 import { Analytics } from "@vercel/analytics/next";
 import Offline from "@/components/Offline";
+import LangSync from "@/components/LangSync";
 import { SITE_URL } from "@/lib/site";
 
 const noto = Noto_Sans({
@@ -46,6 +47,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en" className={`${noto.variable} ${display.variable}`}>
       <body>
+        <LangSync />
         {children}
         <Analytics />
         {/* Plausible, served through our own domain (see the rewrites in next.config.ts) so the CSP stays self-only */}

@@ -8,12 +8,14 @@ import { catalogSpec } from "@/lib/catalog";
 import { buildPlan } from "@/lib/plan";
 import type { StageMode } from "@/engine/stage";
 import { IArrowRight } from "../art/Icons";
+import { useT } from "@/lib/i18n";
 
 const SHOW = ["kallax-2x2", "malm-3-drawers", "bissa-shoe-cabinet-2-compartments", "lack-coffee-table", "kivik-3-seat-sofa", "billy-80x202"];
 const HOLD = 3200;
 
 /** A manual page that keeps building furniture by itself. Tabs pick what it builds. */
 export default function HeroStage() {
+  const t = useT();
   const [i, setI] = useState(0);
   const plans = useMemo(() => SHOW.map((s) => buildPlan(catalogSpec(s)!)), []);
   const plan = plans[i];
@@ -50,16 +52,16 @@ export default function HeroStage() {
             <motion.div key={i} className="hero-cap-text" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.35 }}>
               <b>{plan.spec.name}</b>
               <span>
-                {plan.spec.variant}, {plan.steps.length} steps
+                {t("hero.caption", { variant: plan.spec.variant, n: plan.steps.length })}
               </span>
             </motion.div>
           </AnimatePresence>
           <Link href={`/build/${SHOW[i]}`} className="hero-go">
-            Build this <IArrowRight size={16} />
+            {t("hero.buildThis")} <IArrowRight size={16} />
           </Link>
         </div>
       </div>
-      <div className="hero-tabs" role="tablist" aria-label="Pick a product to watch">
+      <div className="hero-tabs" role="tablist" aria-label={t("hero.pickAria")}>
         {plans.map((p, k) => (
           <button key={SHOW[k]} role="tab" aria-selected={k === i} className={"hero-tab" + (k === i ? " on" : "")} onClick={() => pick(k)}>
             {p.spec.name}

@@ -11,6 +11,9 @@ import { keyHeaders } from "@/lib/userKey";
  * that voice is skipped (it is on screen anyway): the device's own voice is
  * never used, so the guide only ever has one voice.
  *
+ * In Vietnamese there are no clips: every line goes through /api/tts-vi, the
+ * free Google Translate voice, and any line can be said, key or no key.
+ *
  * One audio element is reused for everything: iOS only lets a page play
  * sound without a tap on an element that was started by a tap.
  */
@@ -20,7 +23,8 @@ const SILENT = "data:audio/mpeg;base64,SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYyLjMuM
 
 type Listener = (speaking: boolean) => void;
 
-const OPTIONAL = /^(You'll need|Grab |Do this for all)/;
+// optional lines are on screen anyway; one with no voice is skipped and the guide reads on
+const OPTIONAL = /^(You'll need|Grab |Do this for all|Bạn cần |Lấy |Làm vậy cho cả |Việc cần làm:)/;
 
 /** Lines kept for the echo check, and the slack around a piece of talk when matching her lines to it. */
 const LOG = 40;
@@ -41,6 +45,8 @@ class Voice {
   private fetched = new Map<string, Promise<string | null>>();
   /** Lines with no clip can be recorded live: there's a key to record them on. */
   live = false;
+  /** Reading Vietnamese: every line comes from the free TTS route, none from clips. */
+  vi = false;
   rate = 1;
 
   /** Call from a tap, before anything else is played. */
@@ -73,22 +79,28 @@ class Voice {
   }
 
   private has(text: string) {
-    return !!this.clip(text) || this.live;
+    return this.vi || !!this.clip(text) || this.live;
   }
 
-  private liveSrc(text: string) {
-    const t = text.trim();
-    let p = this.fetched.get(t);
+  /**
+   * Live audio for one line, fetched whole so the next one can load while this one plays.
+   * `mark` is what the server sees, when a line is sent shorter than it is said: the
+   * browser URL can be long, a Vietnamese request may only carry 300 characters.
+   */
+  private fetchLine(text: string, url: string, headers?: HeadersInit, mark = text) {
+    const t = mark.trim();
+    const cacheKey = (this.vi ? "vi:" : "en:") + t;
+    let p = this.fetched.get(cacheKey);
     if (!p) {
-      p = fetch(`/api/voice?t=${encodeURIComponent(t)}`, { headers: keyHeaders(), signal: AbortSignal.timeout(10_000) })
+      p = fetch(url, { headers, signal: AbortSignal.timeout(10_000) })
         .then((r) => (r.ok ? r.blob() : null))
         .then((b) => (b && b.size ? URL.createObjectURL(b) : null))
         .catch(() => null)
         .then((u) => {
-          if (!u) this.fetched.delete(t);
+          if (!u) this.fetched.delete(cacheKey);
           return u;
         });
-      this.fetched.set(t, p);
+      this.fetched.set(cacheKey, p);
       if (this.fetched.size > 120) {
         const [old, op] = this.fetched.entries().next().value!;
         this.fetched.delete(old);
@@ -98,13 +110,32 @@ class Voice {
     return p;
   }
 
+  private liveSrc(text: string) {
+    return this.fetchLine(text, `/api/voice?t=${encodeURIComponent(text.trim())}`, keyHeaders());
+  }
+
+  private viSrc(text: string) {
+    const t = text.trim();
+    // cut at a space, so a long line never starts with half a word and two words never share one entry
+    const cut = t.length > 300 ? t.slice(0, t.slice(0, 300).lastIndexOf(" ") || 300).trim() : t;
+    return this.fetchLine(cut, `/api/tts-vi?t=${encodeURIComponent(cut)}`, undefined, t);
+  }
+
+  /** Vietnamese lines are fetched, not pre-recorded: one request ahead, so a step starts quickly. */
+  warm(lines: string[]) {
+    if (!this.vi) return;
+    for (const l of lines) this.viSrc(l);
+  }
+
   private src(text: string): Promise<string | null> {
+    if (this.vi) return this.viSrc(text);
     const c = this.clip(text);
     return c ? Promise.resolve(c.src) : this.live ? this.liveSrc(text) : Promise.resolve(null);
   }
 
-  /** Whether any of these lines can be played: a clip, or a key to record it live. */
+  /** Whether any of these lines can be played: a clip, a key to record it live, or the free Vietnamese voice. */
   async readable(lines: string[]) {
+    if (this.vi) return lines.length > 0;
     await this.load();
     return lines.some((l) => this.has(l));
   }
@@ -158,8 +189,10 @@ class Voice {
   async say(lines: string[]): Promise<boolean> {
     this.stop();
     const my = this.token;
-    await this.load();
-    if (my !== this.token) return false;
+    if (!this.vi) {
+      await this.load();
+      if (my !== this.token) return false;
+    }
     // counts and tools are on screen too, so they're simply left out when there's no clip
     lines = lines.filter((l) => this.has(l) || !OPTIONAL.test(l));
     this.el ??= new Audio();
@@ -180,7 +213,7 @@ class Voice {
         if (my !== this.token) return false;
       }
       // a beat after "Step four." and between sentences, like a person would
-      if (ok && i < lines.length - 1) await wait(/^(Step \w+|Last step)\.$/.test(lines[i]) ? 320 : 240);
+      if (ok && i < lines.length - 1) await wait(/^(Step \w+|Last step)\.$|^Bước \d+\.$|^Bước cuối\.$/.test(lines[i]) ? 320 : 240);
     }
     this.set("");
     return my === this.token;
@@ -216,6 +249,10 @@ class Voice {
 
   /** Warms the cache for lines coming up next. */
   prefetch(lines: string[]) {
+    if (this.vi) {
+      for (const l of lines) this.viSrc(l);
+      return;
+    }
     this.load().then(() => {
       for (const l of lines) {
         const c = this.clip(l);

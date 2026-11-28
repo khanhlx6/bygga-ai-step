@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import Logo from "./Logo";
 import NavLinks from "./NavLinks";
+import LanguageToggle from "./LanguageToggle";
+import { StarLabel } from "./NavLinks";
 import { IGithub } from "./art/Icons";
 import { getStars } from "@/lib/github";
 import { GITHUB_URL } from "@/lib/site";
@@ -12,9 +14,12 @@ export default function SiteHeader() {
         <Logo />
         <NavLinks />
       </div>
-      <Suspense fallback={<GithubLink stars={null} />}>
-        <GithubStars />
-      </Suspense>
+      <div className="head-right">
+        <LanguageToggle />
+        <Suspense fallback={<GithubLink stars={null} />}>
+          <GithubStars />
+        </Suspense>
+      </div>
     </header>
   );
 }
@@ -26,10 +31,10 @@ async function GithubStars() {
 
 function GithubLink({ stars }: { stars: number | null }) {
   return (
-    <a className="gh" href={GITHUB_URL} target="_blank" rel="noreferrer" aria-label={stars === null ? "Star Bygga on GitHub" : `Star Bygga on GitHub, ${stars} ${stars === 1 ? "star" : "stars"} so far`}>
+    <a className="gh" href={GITHUB_URL} target="_blank" rel="noreferrer">
       <span className="gh-main">
         <IGithub size={17} />
-        <span className="gh-label">Star</span>
+        <StarLabel stars={stars} />
       </span>
       {stars !== null && (
         <span className="gh-count">
