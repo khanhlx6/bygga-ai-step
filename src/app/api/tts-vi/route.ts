@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { ipOf, rateLimited } from "@/lib/together";
+import { fromApp, ipOf, rateLimited } from "@/lib/together";
 
 /**
  * Vietnamese speech, free: a thin proxy to Google Translate's own read-aloud
@@ -15,8 +15,8 @@ const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML,
 
 export async function GET(req: Request) {
   await connection();
-  // only the app's own pages, which always say so: not other sites using it as a free voice
-  if (req.headers.get("sec-fetch-site") !== "same-origin") return Response.json({ error: "forbidden" }, { status: 403 });
+  // only the app's own pages: not other sites using it as a free voice
+  if (!fromApp(req, false)) return Response.json({ error: "forbidden" }, { status: 403 });
   const q = (new URL(req.url).searchParams.get("t") ?? new URL(req.url).searchParams.get("q") ?? "").replace(/\s+/g, " ").trim();
   // a line cut mid-word sounds wrong, so a long one is cut at the last space before the limit
   const text = q.length > MAX ? q.slice(0, q.slice(0, MAX).lastIndexOf(" ") || MAX).trim() : q;
